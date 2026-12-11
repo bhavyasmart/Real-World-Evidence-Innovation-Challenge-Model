@@ -1,0 +1,22 @@
+numpy
+pandas
+scipy
+scikit-learn
+scikit-image
+opencv-python-headless
+pillow
+tifffile
+zarr
+pyarrow
+pyyaml
+faiss-cpu
+python-igraph
+leidenalg
+openslide-python
+tqdm
+# deep models (GPU image installs matching CUDA builds via the base image)
+timm
+huggingface_hub
+transformers
+stardist
+tensorflow
