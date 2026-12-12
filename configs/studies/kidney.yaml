@@ -1,0 +1,19 @@
+# Kidney: adults with CKD stage 3-4; 24-month sustained 40% eGFR fall or kidney failure.
+name: kidney
+cohort:
+  age_min: 18
+  egfr_min: 15
+  egfr_max: 59.999
+  min_gap_days: 90
+  lookback_days: 730
+  horizon_days: 730
+  egfr_decline_fraction: 0.40
+  confirm_gap_days: 90
+  aki_exclusion_days: 30
+  kidney_failure_egfr: 15
+features:
+  analytes: [uacr, potassium, bicarbonate, albumin, calcium, phosphate, hemoglobin, hba1c, sbp, bmi]
+  hba1c_diabetes_threshold: 6.5
+  min_events: {hypertension: 2, heart_failure: 2, cardiovascular_disease: 2}
+  condition_sets: [hypertension, heart_failure, cardiovascular_disease]
+  drug_sets: [acei_arb, sglt2, diuretic, nsaid]

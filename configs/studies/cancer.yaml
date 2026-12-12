@@ -1,0 +1,22 @@
+# Cancer-CARE: adults with breast cancer starting systemic therapy; ED visit / inpatient
+# admission within 30 days.  All-cause acute care - do NOT call it "unplanned" unless the data
+# reliably separate planned from unplanned encounters.  Research use only.
+name: cancer
+cohort:
+  age_min: 18
+  diagnosis_set: breast_cancer
+  systemic_sets: [chemo, endocrine, her2_targeted, cdk46_inhibitor, immunotherapy]
+  new_course_gap_days: 90         # no systemic therapy in the prior N days => "new course"
+  lookback_days: 365
+  horizon_days: 30
+  outcome_window_start_day: 1     # day 0 (treatment day) visits are not outcomes
+  outcome_visit_concepts: [9203, 9201, 262]   # ED, inpatient, ED+inpatient (verify)
+  require_dx_on_or_before_index: true
+  min_prior_observation_days: 90  # observed history needed to trust "new course"; skipped if no observation_period
+features:
+  lab_analytes: [hemoglobin, albumin, creatinine, alt, bilirubin, anc, platelets, wbc]
+  lab_agg: last                   # last value in look-back; strictly BEFORE index date
+  condition_sets: [metastatic_disease, diabetes, hypertension, heart_failure, copd]
+  drug_sets: [opioid, corticosteroid, anticoagulant]
+  regimen_sets: [chemo, endocrine, her2_targeted, cdk46_inhibitor, immunotherapy]  # flags at index date
+  acute_visit_concepts: [9203, 9201, 262]

@@ -1,0 +1,16 @@
+# Describe each data source. Anything OMOP-shaped, FHIR, or tabular works; use
+# table_map / column_map / value_map to adapt non-OMOP files. Run:  rwe run --sources configs/sources.yaml
+sources:
+  - path: data/raw/hospital_a            # folder, zip, csv, parquet, json(l), xlsx, sqlite ...
+    site_id: hospital_a
+  - path: data/raw/hospital_b/fhir_export.ndjson
+    site_id: hospital_b
+  - path: data/raw/hospital_c/labs.xlsx  # a non-OMOP lab sheet
+    site_id: hospital_c
+    table_map: {labs: measurement, patients: person}
+    column_map:
+      measurement: {pt_id: person_id, test_name: measurement_source_value, result: value_as_number,
+                    unit: unit_source_value, collected: measurement_date}
+      person: {pt_id: person_id, sex: gender_concept_id, birth_year: year_of_birth}
+    value_map:
+      person: {gender_concept_id: {M: 8507, Male: 8507, F: 8532, Female: 8532}}

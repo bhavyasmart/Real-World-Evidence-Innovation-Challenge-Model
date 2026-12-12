@@ -1,0 +1,117 @@
+# One entry per lab/vital analyte. Used to (1) map codes to an analyte, (2) convert units,
+# (3) flag implausible values.  NOTE: concept_ids are a STARTER SET - verify each one against
+# the OMOP vocabulary (Athena) before any real run.
+# conversions: unit string (lower-case, no spaces, u for micro) -> factor, or [slope, intercept]
+analytes:
+  creatinine:
+    concept_ids: [3016723]
+    loinc: ["2160-0"]
+    aliases: ["creatinine", "serum creatinine", "scr", "creat"]
+    target_unit: mg/dl
+    conversions: {mg/dl: 1.0, umol/l: 0.011312, mmol/l: 11.312}
+    plausible: [0.1, 30]
+  uacr:
+    concept_ids: [3034485]
+    loinc: ["9318-7"]
+    aliases: ["uacr", "urine albumin creatinine ratio", "acr"]
+    target_unit: mg/g
+    conversions: {mg/g: 1.0, mg/mmol: 8.84, ug/mg: 1.0}
+    plausible: [0, 30000]
+  potassium:
+    concept_ids: [3023103]
+    loinc: ["2823-3"]
+    aliases: ["potassium", "k"]
+    target_unit: mmol/l
+    conversions: {mmol/l: 1.0, meq/l: 1.0}
+    plausible: [2, 9]
+  bicarbonate:
+    concept_ids: [3008152]
+    loinc: ["1963-8"]
+    aliases: ["bicarbonate", "co2", "hco3"]
+    target_unit: mmol/l
+    conversions: {mmol/l: 1.0, meq/l: 1.0}
+    plausible: [5, 45]
+  albumin:
+    concept_ids: [3024561]
+    loinc: ["1751-7"]
+    aliases: ["albumin", "serum albumin"]
+    target_unit: g/dl
+    conversions: {g/dl: 1.0, g/l: 0.1}
+    plausible: [1, 6.5]
+  calcium:
+    concept_ids: [3006906]
+    loinc: ["17861-6"]
+    aliases: ["calcium"]
+    target_unit: mg/dl
+    conversions: {mg/dl: 1.0, mmol/l: 4.008}
+    plausible: [5, 15]
+  phosphate:
+    concept_ids: [3011904]
+    loinc: ["2777-1"]
+    aliases: ["phosphate", "phosphorus"]
+    target_unit: mg/dl
+    conversions: {mg/dl: 1.0, mmol/l: 3.097}
+    plausible: [1, 12]
+  hemoglobin:
+    concept_ids: [3000963]
+    loinc: ["718-7"]
+    aliases: ["hemoglobin", "haemoglobin", "hgb", "hb"]
+    target_unit: g/dl
+    conversions: {g/dl: 1.0, g/l: 0.1, mmol/l: 1.611}
+    plausible: [3, 22]
+  hba1c:
+    concept_ids: [3004410]
+    loinc: ["4548-4"]
+    aliases: ["hba1c", "a1c", "hemoglobin a1c"]
+    target_unit: "%"
+    conversions: {"%": 1.0, mmol/mol: [0.09148, 2.152]}
+    plausible: [3, 20]
+  sbp:
+    concept_ids: [3004249]
+    loinc: ["8480-6"]
+    aliases: ["sbp", "systolic blood pressure"]
+    target_unit: mmhg
+    conversions: {mmhg: 1.0}
+    plausible: [50, 300]
+  bmi:
+    concept_ids: [3038553]
+    loinc: ["39156-5"]
+    aliases: ["bmi", "body mass index"]
+    target_unit: kg/m2
+    conversions: {kg/m2: 1.0, kg/m^2: 1.0}
+    plausible: [10, 80]
+  alt:
+    concept_ids: [3006923]
+    loinc: ["1742-6"]
+    aliases: ["alt", "alanine aminotransferase", "sgpt"]
+    target_unit: u/l
+    conversions: {u/l: 1.0, iu/l: 1.0}
+    plausible: [1, 5000]
+  bilirubin:
+    concept_ids: [3024128]
+    loinc: ["1975-2"]
+    aliases: ["bilirubin", "total bilirubin"]
+    target_unit: mg/dl
+    conversions: {mg/dl: 1.0, umol/l: 0.05848}
+    plausible: [0.05, 40]
+  anc:
+    concept_ids: [3017732]
+    loinc: ["751-8"]
+    aliases: ["anc", "neutrophils", "absolute neutrophil count"]
+    target_unit: 10*3/ul
+    conversions: {10*3/ul: 1.0, k/ul: 1.0, 10^9/l: 1.0, /ul: 0.001}
+    plausible: [0, 100]
+  platelets:
+    concept_ids: [3024929]
+    loinc: ["777-3"]
+    aliases: ["platelets", "plt", "platelet count"]
+    target_unit: 10*3/ul
+    conversions: {10*3/ul: 1.0, k/ul: 1.0, 10^9/l: 1.0, /ul: 0.001}
+    plausible: [1, 2000]
+  wbc:
+    concept_ids: [3010813]
+    loinc: ["6690-2"]
+    aliases: ["wbc", "white blood cells", "leukocytes"]
+    target_unit: 10*3/ul
+    conversions: {10*3/ul: 1.0, k/ul: 1.0, 10^9/l: 1.0, /ul: 0.001}
+    plausible: [0.1, 500]

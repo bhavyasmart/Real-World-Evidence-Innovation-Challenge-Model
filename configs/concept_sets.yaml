@@ -1,0 +1,33 @@
+# Starter concept sets. VERIFY every id against the OMOP vocabulary before real use.
+# If a concept_ancestor table is present, descendants are expanded automatically.
+sets:
+  aki:                      {domain: condition, concepts: [197320]}
+  diabetes:                 {domain: condition, concepts: [201820]}
+  hypertension:             {domain: condition, concepts: [316866]}
+  heart_failure:            {domain: condition, concepts: [316139]}
+  cardiovascular_disease:   {domain: condition, concepts: [134057]}
+  kidney_failure_dx:        {domain: condition, concepts: [193782]}   # ESRD
+  dialysis_transplant_proc: {domain: procedure, concepts: [4032243, 4322471]}
+  acei_arb:                 {domain: drug, concepts: [1308216, 1341927, 1334456, 1367500, 1308842]}
+  sglt2:                    {domain: drug, concepts: [45774751, 44785829, 43526465]}
+  diuretic:                 {domain: drug, concepts: [956874, 974166]}
+  nsaid:                    {domain: drug, concepts: [1177480, 1115008, 1124300]}
+
+  # ---- cancer study (starter ids, VERIFY) ----
+  breast_cancer:      {domain: condition, concepts: [4112853]}
+  metastatic_disease: {domain: condition, concepts: [432851]}
+  copd:               {domain: condition, concepts: [255573]}
+  chemo:              {domain: drug, concepts: [1338512, 1310317, 1378382, 1315942, 1344905, 1337620]}
+  endocrine:          {domain: drug, concepts: [1436678, 1315946, 1348265]}
+  her2_targeted:      {domain: drug, concepts: [1387104]}
+  cdk46_inhibitor:    {domain: drug, concepts: [1337775]}
+  immunotherapy:      {domain: drug, concepts: [45892628]}
+  opioid:             {domain: drug, concepts: [1124957, 1110410]}
+  corticosteroid:     {domain: drug, concepts: [1518254, 1551099]}
+  anticoagulant:      {domain: drug, concepts: [1310149, 43560154]}
+
+kidney_failure_event_sets: [kidney_failure_dx, dialysis_transplant_proc]
+
+# Other OMOP concept ids used directly
+gender: {male: 8507, female: 8532}
+inpatient_visit: 9201

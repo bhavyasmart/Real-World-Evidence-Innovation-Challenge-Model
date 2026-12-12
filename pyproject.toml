@@ -1,0 +1,18 @@
+[project]
+name = "rwe-data-pipeline"
+version = "0.1.0"
+description = "Offline, OMOP-based data pipeline for the NIH RWE Innovation Challenge (kidney + cancer studies)"
+requires-python = ">=3.10"
+dependencies = ["pandas>=2.0", "numpy>=1.24", "pyarrow>=14", "pyyaml>=6", "openpyxl>=3.1"]
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+[project.scripts]
+rwe = "rwe.cli:main"
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

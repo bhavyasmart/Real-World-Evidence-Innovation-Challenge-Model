@@ -1,0 +1,24 @@
+# Main pipeline configuration. Study-specific definitions live in configs/studies/<study>.yaml.
+project: rwe-challenge
+study: kidney                     # kidney | cancer   (override with: rwe run --study cancer)
+seed: 42
+
+paths:
+  raw: data/raw
+  staging: data/staging
+  processed: data/processed
+  reports: reports
+
+ingest:
+  default_site_id: site_unknown
+  min_date: "1900-01-01"
+  max_date: "2100-01-01"
+  namespace_person_ids: true      # makes person_id unique across sites
+  strict: false                   # true = stop on any schema problem
+
+audit:
+  min_availability: 0.40          # feature present for >=40% of patients ...
+  majority_fraction: 0.50         # ... at more than 50% of sites
+
+splits:
+  temporal_test_fraction: 0.20
