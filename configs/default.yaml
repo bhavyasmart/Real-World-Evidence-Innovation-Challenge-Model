@@ -1,0 +1,111 @@
+# Every tunable in the pipeline. Starting points from the project approach document; tune once real KPMP data is in.
+data:
+  slide_exts:
+  - .svs
+  - .ndpi
+  - .scn
+  - .mrxs
+  - .tif
+  - .tiff
+  - .vms
+  - .vmu
+  - .bif
+  - .czi
+  image_exts:
+  - .png
+  - .jpg
+  - .jpeg
+  - .bmp
+  table_exts:
+  - .csv
+  - .tsv
+  - .parquet
+  - .xlsx
+  - .json
+  manifest_csv: null
+  clinical_path: null
+  clinical_keys:
+  - patient_id
+  - participant_id
+  - slide_id
+  patient_regex: null
+  stain_map: {}
+  holdout_frac: 0.2
+  reference_values:
+  - reference
+  - healthy
+  - living donor
+  - normal
+  reference_column: null
+  assumed_mpp: 0.25
+  probe_workers: 8
+prepare:
+  target_mpp: 0.25
+  tile_size: 224
+  thumb_max: 2048
+  min_object_mm2: 0.05
+  min_tissue_frac: 0.5
+  blur_min: 40.0
+  pen_max: 0.02
+  dark_max: 0.35
+  stain_norm: macenko
+  stain_reference: null
+  max_tiles_per_slide: null
+structures:
+  model: heuristic
+  checkpoint: null
+  target_mpp: 1.0
+  max_map_dim: 8000
+  window: 512
+  overlap: 64
+features:
+  backbones:
+  - h-optimus-0
+  - prov-gigapath
+  weights: {}
+  adapter: {}
+  batch_size: 128
+  device: auto
+  fp16: true
+  allow_noncommercial: false
+scan:
+  k: 50
+  n_folds: 10
+  flag_quantile: 0.985
+  min_group_size: 500
+  min_area_tiles: 3
+  eps_factor: 1.6
+  iforest_max_fit: 200000
+  use_reference_for_cutoff: true
+  ae: {}
+cells:
+  segmenter: classical
+  tile_size: 512
+  overlap: 64
+  max_tiles_per_area: 12
+  normal_patients: 300
+  normal_tiles_per_patient: 6
+  neighbour_radius_um: 50.0
+  texture: true
+discover:
+  z_thresh: 3.0
+  min_z_measures: 2
+  min_patients: 10
+  pca_dim: 24
+  knn: 15
+  leiden_resolution: 0.8
+  agree_jaccard: 0.4
+  max_patient_share: 0.5
+validate:
+  batch_auc_max: 0.7
+  damage_frac_max: 0.3
+  stability_runs: 10
+  stability_min_pass: 8
+  stability_jaccard: 0.5
+  holdout_alpha: 0.05
+  min_holdout_patients: 3
+  known_lesion_dir: null
+runtime:
+  seed: 42
+  workers: 4
+  log_level: INFO

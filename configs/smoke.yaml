@@ -1,0 +1,8 @@
+# tiny config for the synthetic smoke test (no GPU / no weights needed)
+runtime: {workers: 1, seed: 42}
+data: {holdout_frac: 0.25, reference_column: clin_diagnosis}
+features: {backbones: [debug, debug2], batch_size: 64}
+scan: {k: 20, n_folds: 5, min_group_size: 100, flag_quantile: 0.97, iforest_max_fit: 5000}
+cells: {max_tiles_per_area: 4, normal_patients: 12, normal_tiles_per_patient: 3}
+discover: {min_patients: 3, pca_dim: 8, knn: 8, agree_jaccard: 0.3}
+validate: {stability_runs: 6, stability_min_pass: 3, min_holdout_patients: 2}
