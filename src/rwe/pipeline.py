@@ -120,6 +120,8 @@ def build_study(cfg: Config, tables: dict | None = None, tag: str = "", write: b
     tables = tables if tables is not None else load_staging(cfg)
     build_cohort, build_features = get_study(cfg.study_name)
     proc, rep = out_dirs(cfg)
+    if tables["person"]["person_id"].isna().any() or tables["person"]["person_id"].duplicated().any():
+        raise ValueError("Person identifiers are not unique across sites; review namespacing")
     cohort, attrition = build_cohort(tables, cfg, cfg.study)
     if cohort.empty:
         raise RuntimeError("Cohort is empty - check the attrition table and the concept sets.")

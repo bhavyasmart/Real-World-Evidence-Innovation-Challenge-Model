@@ -1,6 +1,5 @@
 """Development split creation, locked fitting, inference and evaluation."""
 import argparse
-import itertools
 import json
 import os
 import platform
@@ -15,7 +14,8 @@ def write_table(df,path):
     df.to_csv(path,index=False)
 
 def prepare(a):
-    df=primary(load_development(a.processed))
+    df=load_development(a.processed)
+    primary(df)  # verify labels without using follow-up to determine partition eligibility
     out=Path(a.out)
     out.mkdir(parents=True,exist_ok=False)
     dates=pd.to_datetime(df.index_date,errors="raise")
@@ -27,19 +27,45 @@ def prepare(a):
     sites=sorted(df.site_id.unique())
     if len(sites)>=2:
         folds += [(f"site_{i}",df.site_id!=s,df.site_id==s) for i,s in enumerate(sites)]
+    from .stability import pool_sequences
+    if a.holdout_site:
+        hold=set(a.holdout_site)
+        if not hold < set(sites) or len(hold)<2:
+            raise ValueError("Specify at least two holdout sites and leave at least one training site")
+        folds=[("fixed_pool",~df.site_id.isin(hold),df.site_id.isin(hold))]
     status=[]
     for name,tr,te in folds:
         x,y=df.loc[tr],df.loc[te]
-        if len(y)==0 or x.outcome.nunique()!=2 or x.outcome.value_counts().min()<4:
+        eligible=primary(x)
+        if len(y)==0 or eligible.outcome.nunique()!=2 or eligible.outcome.value_counts().min()<4:
             status.append({"fold":name,"status":"skipped: insufficient data after split/embargo"})
             continue
         d=out/name; d.mkdir()
         write_table(x,d/"train.csv"); write_table(y,d/"test.csv")
-        write_table(y.drop(columns=["outcome","in_primary"]),d/"score.csv")
+        write_table(y.drop(columns=["outcome","in_primary","lost_to_followup","competing_death"]),d/"score.csv")
+        if name=="fixed_pool":
+            dump({"sequences":pool_sequences(y.site_id.unique())},d/"pool_plan.json")
         status.append({"fold":name,"train_n":len(x),"test_n":len(y),
                        "test_sites":sorted(map(str,y.site_id.unique()))})
     dump({"study":a.study,"source":a.source,"temporal_cutoff":str(cutoff),"horizon_days":horizon,
           "folds":status,"warning":"Development-only partitions; not official N3C evaluation."},out/"splits.json")
+
+def export_tenant(a):
+    """Export a single already-isolated tenant. No site selection or fit here."""
+    folder=Path(a.processed)
+    registry=json.loads((folder/"final_features.json").read_text())
+    if registry.get("study")!=a.study: raise ValueError("Registry study mismatch")
+    if a.role=="score":
+        # Strict score export never reads cohort labels or follow-up metadata.
+        df=read(folder/"features.parquet"); verify_keys(df)
+        columns=KEYS+[f["name"] for f in registry["registry"]]
+        df=df[columns]
+    else:
+        df=load_development(folder)
+        primary(df)
+    out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
+    if out.exists(): raise FileExistsError(out)
+    write_table(df,out)
 
 def fit(a):
     if not 0<a.calibration_fraction<.5 or a.epochs<1 or a.batch_size<1 or a.width<8 or a.lr<=0:
@@ -93,15 +119,14 @@ def fit(a):
     finally:
         if a.model=="mlp" and world>1: neural.dist.destroy_process_group()
 
-def predict(a):
-    path=Path(a.artifact); meta=json.loads((path/"artifact.json").read_text())
-    df=read(a.data); verify_keys(df)
+def score(path, meta, df, device="cpu"):
+    verify_keys(df)
     if not len(df): raise ValueError("No prediction rows")
     x=transform(df,meta["preprocessor"])
     if meta["model"]=="mlp":
         from . import neural
-        if a.device=="cuda" and not neural.torch.cuda.is_available(): raise RuntimeError("CUDA unavailable")
-        dev=neural.torch.device("cuda" if a.device=="cuda" else "cpu")
+        if device=="cuda" and not neural.torch.cuda.is_available(): raise RuntimeError("CUDA unavailable")
+        dev=neural.torch.device("cuda" if device=="cuda" else "cpu")
         w=path/"weights.pt"
         if digest(w)!=meta["weights_sha256"]: raise ValueError("Weights checksum mismatch")
         m=neural.RiskNet(**meta["architecture"]).to(dev)
@@ -111,6 +136,14 @@ def predict(a):
         z=linear(x,meta["linear"])
     p=probability(z,meta["calibration"])
     if not np.isfinite(p).all(): raise ValueError("Nonfinite prediction")
+    return p
+
+def predict(a):
+    path=Path(a.artifact); meta=json.loads((path/"artifact.json").read_text())
+    df=read(a.data)
+    if {"outcome","in_primary","lost_to_followup","competing_death"} & set(df.columns):
+        raise ValueError("Score input must be unlabeled; export score-only data")
+    p=score(path,meta,df,a.device)
     result=df[KEYS].assign(probability=p, artifact_sha256=digest(path/"artifact.json"))
     out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
     if out.exists(): raise FileExistsError(out)
@@ -123,26 +156,64 @@ def evaluate(a):
     if not p.artifact_sha256.eq(digest(meta_path)).all(): raise ValueError("Prediction artifact mismatch")
     d=d.merge(p[KEYS+["probability"]],on=KEYS,validate="one_to_one",how="left")
     if d.probability.isna().any() or not d.probability.between(0,1).all(): raise ValueError("Missing or invalid predictions")
-    def calc(x):
-        return metrics(x.outcome,x.probability,meta["threshold"],a.min_n)
+    from .stability import pool_sequences,validate_sequences,progression
+    if a.min_n<20 or a.bootstrap<0: raise ValueError("Invalid evaluation settings")
+    def calc(x,boot=0):
+        return metrics(x.outcome,x.probability,meta["threshold"],a.min_n,boot,42)
     sites=sorted(d.site_id.unique())
     res={"study":meta["study"],"training_source":meta["source"],"evaluation_source":a.source,
-         "artifact_sha256":digest(meta_path),"overall":calc(d),
-         "sites":[{"site":str(s),**calc(d[d.site_id==s])} for s in sites],"subgroups":[],"pooled":[]}
-    for field in ["sex_female","age"]:
+         "artifact_sha256":digest(meta_path),"overall":calc(d,a.bootstrap),
+         "sites":[{"site":str(s),**calc(d[d.site_id==s],a.bootstrap)} for s in sites],"subgroups":[],
+         "progressive_pools":[]}
+    for field in ["gender_concept_id","sex_female","race_concept_id","ethnicity_concept_id","age","index_egfr"]:
         if field not in d: continue
-        g=d[field] if field=="sex_female" else pd.cut(d[field],[-np.inf,40,65,np.inf],labels=["<40","40-64","65+"],right=False)
+        if field=="age":
+            g=pd.cut(d[field],[-np.inf,40,65,np.inf],labels=["<40","40-64","65+"],right=False)
+        elif field=="index_egfr":
+            g=pd.cut(d[field],[-np.inf,30,45,60,np.inf],labels=["<30","30-44","45-59","60+"],right=False)
+        else: g=d[field]
+        g=g.astype("string").fillna("unknown")
         for label,x in d.groupby(g,observed=True):
             res["subgroups"].append({"field":field,"group":str(label),**calc(x)})
-    # Prespecified lexicographic subsets, capped per pool size; official tenants remain evaluator-defined.
-    for size in range(2,len(sites)+1):
-        for subset in itertools.islice(itertools.combinations(sites,size),20):
-            res["pooled"].append({"sites":list(map(str,subset)),**calc(d[d.site_id.isin(subset)])})
-    valid=[r["auroc"] for r in res["sites"] if "auroc" in r]
-    res["site_auroc_range"]=max(valid)-min(valid) if len(valid)>1 else None
+    if len(sites)>1:
+        seq=validate_sequences(json.loads(Path(a.pool_plan).read_text())["sequences"],sites) if a.pool_plan else pool_sequences(sites)
+        res["pool_plan_source"]="operator-supplied" if a.pool_plan else "fixed local algorithm, not NIH plan"
+        res["progressive_pools"]=progression(d,seq,calc)
+    elif a.pool_plan: raise ValueError("Pool plan requires multiple evaluation sites")
+    res["site_metric_ranges"]={}
+    for key in ["auroc","auprc","brier","ece_10","calibration_slope","calibration_intercept"]:
+        valid=[r[key] for r in res["sites"] if key in r]
+        res["site_metric_ranges"][key]=max(valid)-min(valid) if len(valid)>1 else None
+    raw=read(a.labels)
+    res["ascertainment"]=[{"site":str(s),"index_eligible":len(g),"primary":int(g.in_primary.eq(True).sum()),
+                          "lost":int(g.lost_to_followup.sum()) if "lost_to_followup" in g else None,
+                          "competing_death":int(g.competing_death.sum()) if "competing_death" in g else None}
+                         for s,g in raw.groupby("site_id")]
     out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
     if out.exists(): raise FileExistsError(out)
     dump(res,out)
+
+def stress(a):
+    from .stability import stress_scenarios
+    path=Path(a.artifact); meta=json.loads((path/"artifact.json").read_text())
+    df=read(a.data); labels=primary(read(a.labels))
+    if meta["source"]=="enclave-training":
+        raise ValueError("Do not use official enclave artifacts for local stress tests")
+    def run(data):
+        p=data[KEYS].assign(probability=score(path,meta,data))
+        d=labels.merge(p,on=KEYS,validate="one_to_one",how="left")
+        if d.probability.isna().any(): raise ValueError("Missing stress predictions")
+        return metrics(d.outcome,d.probability,meta["threshold"]),p.probability.to_numpy()
+    base,p=run(df)
+    scenarios=[]
+    for name,changed in stress_scenarios(df,meta["preprocessor"]):
+        m,q=run(changed)
+        scenarios.append({"scenario":name,"metrics":m,"mean_absolute_prediction_change":float(np.abs(p-q).mean()),
+                          "delta":{k:m[k]-base[k] for k in ["auroc","auprc","brier","ece_10"] if k in m and k in base}})
+    out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True)
+    if out.exists(): raise FileExistsError(out)
+    dump({"source":a.source,"warning":"Artificial perturbation, not real cross-site evidence",
+          "artifact_sha256":digest(path/"artifact.json"),"baseline":base,"scenarios":scenarios},out)
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -153,6 +224,10 @@ def main():
         return p
     p=sub("prepare",prepare,["processed","out"]); p.add_argument("--study",required=True,choices=["kidney","cancer"])
     p.add_argument("--source",choices=["synthetic","real-development"],required=True)
+    p.add_argument("--holdout-site",action="append")
+    p=sub("export-tenant",export_tenant,["processed","out"])
+    p.add_argument("--study",required=True,choices=["kidney","cancer"])
+    p.add_argument("--role",required=True,choices=["train","score","labels"])
     p=sub("fit",fit,["train","registry","out"])
     p.add_argument("--study",required=True,choices=["kidney","cancer"]); p.add_argument("--source",required=True,choices=["synthetic","real-development","enclave-training"])
     p.add_argument("--model",choices=["mlp","logistic"],default="mlp"); p.add_argument("--device",choices=["auto","cpu","cuda"],default="auto")
@@ -162,7 +237,9 @@ def main():
     p.add_argument("--calibration-fraction",type=float,default=.2)
     p=sub("predict",predict,["artifact","data","out"]); p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
     p=sub("evaluate",evaluate,["artifact","labels","predictions","out"]); p.add_argument("--source",required=True,choices=["synthetic","real-development","enclave-evaluation"])
-    p.add_argument("--min-n",type=int,default=20)
+    p.add_argument("--min-n",type=int,default=20); p.add_argument("--bootstrap",type=int,default=200)
+    p.add_argument("--pool-plan")
+    p=sub("stress",stress,["artifact","data","labels","out"]); p.add_argument("--source",required=True,choices=["synthetic","real-development"])
     a=ap.parse_args(); a.func(a)
 
 if __name__=="__main__": main()

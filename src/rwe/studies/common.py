@@ -44,7 +44,8 @@ def last_observed_date(tables: dict) -> pd.Series:
     otherwise the latest dated record of any kind."""
     parts = []
     for t, c in [("measurement", "measurement_date"), ("condition_occurrence", "condition_start_date"),
-                 ("drug_exposure", "drug_exposure_start_date"), ("visit_occurrence", "visit_start_date")]:
+                 ("drug_exposure", "drug_exposure_start_date"), ("visit_occurrence", "visit_start_date"),
+                 ("procedure_occurrence", "procedure_date"), ("observation", "observation_date")]:
         if t in tables and len(tables[t]):
             parts.append(tables[t].groupby("person_id")[c].max())
     rec = pd.concat(parts, axis=1).max(axis=1) if parts else pd.Series(dtype="datetime64[ns]")
@@ -64,6 +65,8 @@ def in_window(df: pd.DataFrame, date_col: str, coh: pd.DataFrame, lookback: int,
 
 
 def lab_features(tables, coh, analytes, how, lookback, inclusive) -> pd.DataFrame:
+    if "measurement" not in tables:
+        return pd.DataFrame({"person_id":coh.person_id.to_numpy(),**{a:np.nan for a in analytes}})
     m = tables["measurement"]
     m = m[m["analyte"].isin(analytes) & m["value_as_number"].notna()]
     w = in_window(m, "measurement_date", coh, lookback, inclusive).sort_values("measurement_date")
@@ -98,14 +101,34 @@ def finalise_followup(coh, tables, horizon, observed_fn_col="index_date"):
     or death inside the window. Patients lost without the outcome are excluded from the primary analysis."""
     last = last_observed_date(tables).rename("last_obs")
     coh = coh.merge(last, left_on="person_id", right_index=True, how="left")
-    observed = coh["last_obs"] >= coh["index_date"] + pd.Timedelta(days=horizon)
+    # If an observation-period table covers a patient, only a period containing
+    # index counts; a disconnected later period cannot prove continuous follow-up.
+    op = tables.get("observation_period")
+    if op is not None and len(op):
+        cov = coh[["person_id","index_date"]].merge(op,on="person_id")
+        good = cov["observation_period_start_date"].le(cov["index_date"]) & cov["observation_period_end_date"].ge(cov["index_date"])
+        covered = cov.loc[good].groupby("person_id")["observation_period_end_date"].max()
+        has_op = coh.person_id.isin(op.person_id)
+        coh.loc[has_op,"last_obs"] = coh.loc[has_op,"person_id"].map(covered)
     death = tables.get("death")
-    died = pd.Series(False, index=coh.index)
     if death is not None and len(death):
-        dd = coh[["person_id", "index_date"]].merge(death[["person_id", "death_date"]], on="person_id", how="left")
-        dd = dd.set_index(coh.index)
-        died = ((dd["death_date"] > dd["index_date"]) & (dd["death_date"] <= dd["index_date"] + pd.Timedelta(days=horizon))).fillna(False)
-    coh["competing_death"] = (died & (coh["outcome"] == 0)).astype(int)
-    coh["lost_to_followup"] = ((coh["outcome"] == 0) & ~observed & ~died).astype(int)
-    coh["in_primary"] = (coh["lost_to_followup"] == 0)
-    return coh.drop(columns="last_obs")
+        d = death.groupby("person_id")["death_date"].min()
+        coh["death_date"] = coh.person_id.map(d)
+    else:
+        coh["death_date"] = pd.NaT
+    # A pre-index or index-day death is incompatible with a subsequent risk window.
+    coh = coh.loc[coh.death_date.isna() | coh.death_date.gt(coh.index_date)].copy()
+    # Events after death or outside known follow-up are not valid observed outcomes.
+    invalid = coh.outcome_date.notna() & ((coh.death_date.notna() & coh.outcome_date.gt(coh.death_date))
+                                             | (coh.last_obs.notna() & coh.outcome_date.gt(coh.last_obs)))
+    coh.loc[invalid,"outcome_date"] = pd.NaT
+    coh.loc[invalid,"outcome_type"] = ""
+    coh["outcome"] = coh.outcome_date.notna().astype(int)
+    end = coh.index_date + pd.Timedelta(days=horizon)
+    observed = coh.last_obs.ge(end)
+    died = coh.death_date.notna() & coh.death_date.le(end)
+    # Death without event is a competing event, not a positive label.
+    coh["competing_death"] = (died & coh.outcome.eq(0)).astype(int)
+    coh["lost_to_followup"] = (coh.outcome.eq(0) & ~observed & ~died).astype(int)
+    coh["in_primary"] = coh.lost_to_followup.eq(0)
+    return coh.drop(columns=["last_obs","death_date"]).reset_index(drop=True)

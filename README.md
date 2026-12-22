@@ -11,9 +11,9 @@ Two studies share everything except the cohort/feature logic:
 | `kidney` | CKD 3-4: sustained 40% eGFR fall or kidney failure | 2nd eGFR 15-59, >=90 d apart | 24 months | `configs/studies/kidney.yaml` |
 | `cancer` | Breast cancer, new systemic therapy: ED visit / admission | first systemic treatment of a new course | 30 days (days 1-30) | `configs/studies/cancer.yaml` |
 
-## Clinical modeling (new)
+## Clinical modeling (challenge-aligned revision)
 
-See [docs/TRAINING.md](docs/TRAINING.md) for installation, dual RTX 5070 Ti DDP commands, CPU baseline, and limitations. The original kidney pathology package is preserved separately.
+See [docs/CHALLENGE_ALIGNMENT.md](docs/CHALLENGE_ALIGNMENT.md) for traceability to the judging rubric and [docs/TRAINING.md](docs/TRAINING.md) for installation, dual RTX 5070 Ti DDP commands, CPU baseline, and limitations. The original kidney pathology package is preserved separately.
 
 ## Quick start
 ```bash
@@ -65,7 +65,7 @@ Unrecognised tables are reported, never silently dropped.
 ## Known limitations / not done yet
 - Cancer: first systemic course per patient only; no biomarkers/stage/subtype features yet (needs the oncology extension or site-specific mapping); outside-system acute care cannot be seen.
 - Kidney: urine-dipstick fallback for UACR and the competing-risk (death) analysis are flagged but not built; the 40% decline and kidney-failure confirmation both need to fall inside the 24-month window.
-- Kidney cohort uses AKI diagnoses recorded after the index date to drop eGFR values near them (per the written spec); the features ignore such future AKI. Decide whether the cohort should too.
+- Kidney eGFR exclusion uses only AKI known on or before the measurement date. The changed rule must be clinically reviewed. Unknown sex does not receive an assumed CKD-EPI coefficient.
 - Synthetic data only proves the plumbing. Its numbers have no clinical meaning.
 - Single-process pandas; fine for site extracts in the 10^6-row range, would need chunking/Polars/DuckDB beyond that.
 - Added: clinical prediction models, train-only calibration, held-site validation, and a separate modeling container template. The Phase 1 PDF, clinical evidence, and official enclave integration are still pending.

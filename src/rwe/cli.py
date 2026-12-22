@@ -66,7 +66,14 @@ def cmd_simulate(a):
 
 def cmd_run(a):
     cfg = _cfg(a)
-    reps = [P.ingest_one(cfg, s) for s in _sources(a, cfg)]
+    sources = _sources(a, cfg)
+    ids = [s.get("site_id") or cfg["ingest"]["default_site_id"] for s in sources]
+    if len(ids)!=len(set(ids)): raise ValueError("Duplicate site IDs in source configuration")
+    base = P.staging_dir(cfg)/"omop"
+    stale = {p.name for p in base.iterdir() if p.is_dir()} - set(ids) if base.exists() else set()
+    if stale: raise ValueError("Staged sites not in this run: use a fresh isolated root")
+    reps = [P.ingest_one(cfg, s) for s in sources]
+    if any(r["errors"] for r in reps): raise ValueError("Ingest failed; do not train on a partial/stale cohort")
     res = P.build_study(cfg)
     if a.simulate:
         print(P.simulate(cfg))

@@ -8,23 +8,33 @@ from ..common import Attrition, with_birth_date, sustained_first, finalise_follo
 
 
 def compute_egfr(tables: dict, aki_days: int, csets: dict, cutoff: pd.DataFrame | None = None) -> pd.DataFrame:
-    """cutoff (person_id, index_date): ignore AKI diagnoses after index (used for features, to avoid leakage)."""
+    """Use only AKI known on or before each measurement. No future diagnosis can move the index.
+    cutoff also excludes measurements and AKI after the specified index.
+    """
     m = tables["measurement"]
     cr = m.loc[(m["analyte"] == "creatinine") & m["value_as_number"].notna(),
                ["person_id", "measurement_date", "value_as_number"]]
     p = with_birth_date(tables["person"])[["person_id", "site_id", "gender_concept_id", "birth_date"]]
     cr = cr.merge(p, on="person_id")
     age = (cr["measurement_date"] - cr["birth_date"]).dt.days / 365.25
-    cr["egfr"] = ckd_epi_2021(cr["value_as_number"], age, cr["gender_concept_id"] == 8532)
+    # CKD-EPI sex coefficient must not silently treat unknown sex as male.
+    cr["egfr"] = np.nan
+    known = cr["gender_concept_id"].isin([8507, 8532]) & age.ge(18) & cr["value_as_number"].gt(0)
+    cr.loc[known, "egfr"] = ckd_epi_2021(cr.loc[known, "value_as_number"], age[known],
+                                          cr.loc[known, "gender_concept_id"] == 8532)
     e = cr.rename(columns={"measurement_date": "date"}).groupby(["person_id", "site_id", "date"], as_index=False)["egfr"].median()
     e = e[e["egfr"].notna()].reset_index(drop=True)
     aki = events_for_set(tables, csets, "aki").rename(columns={"date": "aki_date"})
+    if cutoff is not None:
+        e = e.merge(cutoff[["person_id", "index_date"]], on="person_id")
+        e = e[e["date"] <= e["index_date"]].drop(columns="index_date").reset_index(drop=True)
     if cutoff is not None and len(aki):
         aki = aki.merge(cutoff[["person_id", "index_date"]], on="person_id")
         aki = aki[aki["aki_date"] <= aki["index_date"]].drop(columns="index_date")
-    if len(aki):                                   # drop eGFRs measured within N days of an AKI diagnosis
+    if len(aki):                                   # causal lookback from each measurement
         j = e.reset_index().merge(aki, on="person_id")
-        bad = j.loc[(j["date"] - j["aki_date"]).abs().dt.days <= aki_days, "index"].unique()
+        delta = (j["date"] - j["aki_date"]).dt.days
+        bad = j.loc[delta.between(0, aki_days), "index"].unique()
         e = e.drop(index=bad).reset_index(drop=True)
     return e
 

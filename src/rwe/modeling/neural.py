@@ -45,6 +45,7 @@ def train(x,y,args, rank,world,dev):
         torch.cuda.manual_seed_all(args.seed)
     torch.use_deterministic_algorithms(True)
     m=RiskNet(x.shape[1],args.width).to(dev)
+    # LayerNorm/no running statistics: all ranks use identical trained parameters.
     model=DDP(m,device_ids=[dev.index] if dev.type=="cuda" else None) if world>1 else m
     torch.manual_seed(args.seed+rank)
     ds=TensorDataset(torch.from_numpy(x),torch.tensor(y,dtype=torch.float32))

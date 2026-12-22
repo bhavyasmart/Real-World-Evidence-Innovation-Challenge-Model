@@ -45,14 +45,20 @@ def harmonise_measurements(meas: pd.DataFrame, analytes: dict):
             continue
         tgt = norm_unit(spec["target_unit"])
         convs = {norm_unit(k): v for k, v in spec["conversions"].items()}
-        u = unit.loc[idx]
+        u = unit.loc[idx].copy()
+        # Unit concept IDs are usable only if a vocabulary-reviewed mapping is configured.
+        mapping = {int(k):norm_unit(v) for k,v in spec.get("unit_concept_ids",{}).items()}
+        if mapping and "unit_concept_id" in m:
+            coded = m.loc[idx,"unit_concept_id"].map(mapping)
+            conflict = u.notna() & coded.notna() & u.ne(coded)
+            u = u.fillna(coded).mask(conflict,"__conflict__")
         vals = m.loc[idx, "value_as_number"].copy()
         out = pd.Series(np.nan, index=idx)
         n_unknown = n_missing_unit = n_conv = 0
         for uv, sub in u.groupby(u.fillna("__missing__")):
             ids = sub.index
             if uv == "__missing__":
-                out.loc[ids] = vals.loc[ids]                    # assume target unit, but count it
+                # Missing unit is not proof of target unit. Exclude the value and log it.
                 n_missing_unit += len(ids)
             elif uv in convs:
                 out.loc[ids] = _apply_conv(vals.loc[ids], convs[uv])
@@ -63,8 +69,8 @@ def harmonise_measurements(meas: pd.DataFrame, analytes: dict):
         implaus = out.notna() & ((out < lo) | (out > hi))
         out[implaus] = np.nan
         m.loc[idx, "value_as_number"] = out
-        m.loc[idx, "unit_source_value"] = tgt
-        rep["analytes"][a] = {"rows": len(idx), "converted": int(n_conv), "unit_missing_assumed_target": int(n_missing_unit),
+        m.loc[idx, "unit_source_value"] = m.loc[idx,"unit_source_value"].where(out.isna(),tgt)
+        rep["analytes"][a] = {"rows": len(idx), "converted": int(n_conv), "unit_missing_value_removed": int(n_missing_unit),
                               "unit_unknown_value_removed": int(n_unknown), "implausible_removed": int(implaus.sum()),
                               "units_seen": {str(k): int(v) for k, v in u.fillna("(missing)").value_counts().items()}}
     return m, rep

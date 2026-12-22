@@ -10,7 +10,7 @@ from sklearn.model_selection import StratifiedShuffleSplit
 
 KEYS = ["person_id", "site_id"]
 FORBIDDEN = set(KEYS + ["index_date", "outcome", "in_primary", "outcome_date", "outcome_type",
-                       "lost_to_followup", "competing_death", "followup_signal", "followup_egfr_n"])
+                       "lost_to_followup", "competing_death", "followup_signal", "followup_egfr_n","race_concept_id","ethnicity_concept_id","gender_concept_id","age_band"])
 
 def dump(obj, path):
     Path(path).write_text(json.dumps(obj, indent=2, allow_nan=False))
@@ -23,7 +23,11 @@ def digest(path):
     return h.hexdigest()
 
 def read(path):
-    return pd.read_csv(path) if str(path).endswith(".csv") else pd.read_parquet(path)
+    # Never round large patient identifiers via floating-point conversion.
+    df = pd.read_csv(path, dtype={"person_id":"string","site_id":"string"}) if str(path).endswith(".csv") else pd.read_parquet(path)
+    for k in KEYS:
+        if k in df: df[k] = df[k].astype("string")
+    return df
 
 def verify_keys(df):
     if df[KEYS].isna().any().any() or df.person_id.duplicated().any():
@@ -42,12 +46,18 @@ def primary(df):
 
 def load_development(folder):
     folder = Path(folder)
-    cols = KEYS + ["index_date", "outcome", "in_primary"]
+    cols = KEYS + ["index_date", "outcome", "in_primary", "lost_to_followup", "competing_death"]
     f, c = read(folder / "features.parquet"), read(folder / "cohort.parquet")[cols]
     verify_keys(f); verify_keys(c)
     out = c.merge(f, on=KEYS, validate="one_to_one")
     if len(out) != len(c) or len(out) != len(f):
         raise ValueError("Cohort and features have mismatched patients")
+    sg = folder / "subgroups.parquet"
+    if sg.exists():
+        g = read(sg)
+        verify_keys(g)
+        keep = KEYS + [c for c in ["gender_concept_id","race_concept_id","ethnicity_concept_id","age_band"] if c in g]
+        out = out.merge(g[keep],on=KEYS,how="left",validate="one_to_one")
     return out
 
 def split_calibration(df, fraction, seed):
@@ -83,7 +93,8 @@ def fit_preprocessor(df, registry, min_availability=.4, majority=.5):
         med = float(np.nanmedian(v))
         filled = np.where(np.isfinite(v), v, med)
         sd = max(float(filled.std()), 1e-6)
-        selected.append({"name": name, "median": med, "mean": float(filled.mean()), "scale": sd})
+        selected.append({"name": name, "kind":spec["kind"], "median": med, "mean": float(filled.mean()), "scale": sd,
+                         "train_missing_rate":float(np.isnan(v).mean())})
     if not selected:
         raise ValueError("No eligible training features")
     return selected
@@ -113,7 +124,7 @@ def calibrate(z, y):
 def probability(z, cal):
     return sigmoid(cal["slope"] * z + cal["intercept"])
 
-def metrics(y, p, threshold=.5, min_n=20):
+def metrics(y, p, threshold=.5, min_n=20, bootstrap=0, seed=42):
     y, p = np.asarray(y), np.asarray(p)
     n = len(y)
     if n < min_n or min(int(y.sum()), int(n-y.sum())) < 5:
@@ -123,9 +134,23 @@ def metrics(y, p, threshold=.5, min_n=20):
     cal = LogisticRegression(C=1e6, max_iter=2000).fit(z.reshape(-1,1), y)
     bins = np.minimum((p*10).astype(int), 9)
     ece = sum(float((bins==i).mean())*abs(float(p[bins==i].mean()-y[bins==i].mean())) for i in range(10) if np.any(bins==i))
-    return dict(n=n, events=int(y.sum()), prevalence=float(y.mean()), auroc=float(roc_auc_score(y,p)),
+    result = dict(n=n, events=int(y.sum()), prevalence=float(y.mean()), auroc=float(roc_auc_score(y,p)),
                 auprc=float(average_precision_score(y,p)), brier=float(brier_score_loss(y,p)),
                 log_loss=float(log_loss(y,p,labels=[0,1])), ece_10=ece,
                 calibration_intercept=float(cal.intercept_[0]), calibration_slope=float(cal.coef_[0,0]),
                 sensitivity=float(pred[y==1].mean()), specificity=float((~pred[y==0]).mean()),
                 ppv=float(y[pred].mean()) if pred.any() else None, threshold=threshold)
+
+    if bootstrap:
+        # Patient-level resampling within event classes. Conditional on observed class mix.
+        rng=np.random.default_rng(seed)
+        positives,negatives=np.flatnonzero(y==1),np.flatnonzero(y==0)
+        draws=[]
+        for _ in range(bootstrap):
+            idx=np.concatenate([rng.choice(positives,len(positives),replace=True),
+                                rng.choice(negatives,len(negatives),replace=True)])
+            draws.append([roc_auc_score(y[idx],p[idx]),average_precision_score(y[idx],p[idx]),
+                          brier_score_loss(y[idx],p[idx])])
+        result["bootstrap_95_ci"]={k:np.quantile(np.asarray(draws)[:,i],[.025,.975]).tolist()
+                                    for i,k in enumerate(["auroc","auprc","brier"])}
+    return result

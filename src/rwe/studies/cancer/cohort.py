@@ -3,6 +3,7 @@ Outcome = ED visit or inpatient admission in days [outcome_window_start_day, hor
 Definitions are a STARTING PROPOSAL and need oncology review (see README)."""
 from __future__ import annotations
 import pandas as pd
+import numpy as np
 from ...transform.concepts import events_for_set
 from ..common import Attrition, with_birth_date, finalise_followup
 
@@ -44,15 +45,15 @@ def build_cohort(tables: dict, cfg, scfg: dict):
 
     op = tables.get("observation_period")
     if op is not None and len(op) and c.get("min_prior_observation_days"):
-        o = op.groupby("person_id")["observation_period_start_date"].min()
-        idx = idx.assign(_o=idx["person_id"].map(o))
-        ok = idx["_o"].notna() & ((idx["index_date"] - idx["_o"]).dt.days >= c["min_prior_observation_days"])
-        idx = idx[ok].drop(columns="_o")
+        coverage = idx.merge(op, on="person_id")
+        start, end = coverage["observation_period_start_date"], coverage["observation_period_end_date"]
+        ok = ((coverage["index_date"] - start).dt.days >= c["min_prior_observation_days"]) & (end >= coverage["index_date"])
+        idx = idx[idx.person_id.isin(coverage.loc[ok,"person_id"])]
         att.log(f"observed >= {c['min_prior_observation_days']} days before index", idx["person_id"])
 
     coh = idx.merge(person[["person_id", "site_id", "gender_concept_id", "birth_date"]], on="person_id")
     coh["age_at_index"] = (coh["index_date"] - coh["birth_date"]).dt.days / 365.25
-    coh["sex_female"] = (coh["gender_concept_id"] == 8532).astype(int)
+    coh["sex_female"] = np.where(coh["gender_concept_id"].isin([8507,8532]), (coh["gender_concept_id"] == 8532).astype(int), np.nan)
     coh = coh[coh["age_at_index"] >= c["age_min"]]
     att.log(f"age >= {c['age_min']}", coh["person_id"])
 

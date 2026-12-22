@@ -34,9 +34,13 @@ def main():
         run(["fit","--study","kidney","--source","synthetic","--model","logistic","--train",str(p/"train.csv"),"--registry",str(p/"registry.json"),"--out",str(p/"artifact")])
         run(["predict","--artifact",str(p/"artifact"),"--data",str(p/"score.csv"),"--out",str(p/"pred.csv")])
         run(["evaluate","--artifact",str(p/"artifact"),"--labels",str(p/"labels.csv"),"--predictions",str(p/"pred.csv"),"--source","synthetic","--out",str(p/"metrics.json")])
+        run(["predict","--artifact",str(p/"artifact"),"--data",str(p/"score.csv"),"--out",str(p/"repeat.csv")])
+        assert (p/"pred.csv").read_bytes()==(p/"repeat.csv").read_bytes()
+        run(["stress","--artifact",str(p/"artifact"),"--data",str(p/"score.csv"),"--labels",str(p/"labels.csv"),"--source","synthetic","--out",str(p/"stress.json")])
+        assert len(json.loads((p/"stress.json").read_text())["scenarios"])==5
         m=json.loads((p/"metrics.json").read_text())
         assert m["overall"]["n"]==200 and 0<=m["overall"]["auroc"]<=1
         assert m["evaluation_source"]=="synthetic"
-        print("PASS: train-only feature selection, disjoint calibration, locked CPU fit, unlabeled scoring and held-site aggregate metrics.")
+        print("PASS: train-only feature selection, disjoint calibration, locked CPU fit, unlabeled scoring held-site metrics, repeated scoring and stress scenarios.")
     print("No clinical performance claim; artificial data only.")
 if __name__=="__main__": main()
