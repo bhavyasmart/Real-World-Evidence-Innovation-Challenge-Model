@@ -7,3 +7,8 @@ data/staging/*
 data/processed/*
 reports/*
 !**/.gitkeep
+
+.venv/
+environment-local.txt
+*.pt
+artifacts/

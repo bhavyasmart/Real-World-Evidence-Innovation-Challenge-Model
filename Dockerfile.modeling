@@ -1,0 +1,10 @@
+# CPU reference template; build and validate in an approved environment.
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements-modeling.txt pyproject.toml ./
+RUN pip install --no-cache-dir -r requirements-modeling.txt && pip install --no-cache-dir torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+COPY src/ src/
+COPY configs/ configs/
+RUN pip install --no-cache-dir --no-deps -e . && useradd -m runner
+USER runner
+ENTRYPOINT ["python","-m","rwe.modeling.cli"]

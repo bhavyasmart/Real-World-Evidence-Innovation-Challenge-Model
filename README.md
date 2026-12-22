@@ -2,7 +2,7 @@
 
 Offline, OMOP-based data pipeline for the NIH Real-World Evidence Innovation Challenge. It does the **data part only**:
 read any kind of source -> validate and harmonise -> build the study cohort and features -> audit features across
-sites -> stress-test with simulated site shifts -> fixed splits -> manifest. **No modelling yet** (that is the next layer).
+sites -> stress-test with simulated site shifts -> fixed splits -> manifest. The clinical training and validation layer is now available; see [training guide](docs/TRAINING.md).
 
 Two studies share everything except the cohort/feature logic:
 
@@ -10,6 +10,10 @@ Two studies share everything except the cohort/feature logic:
 | --- | --- | --- | --- | --- |
 | `kidney` | CKD 3-4: sustained 40% eGFR fall or kidney failure | 2nd eGFR 15-59, >=90 d apart | 24 months | `configs/studies/kidney.yaml` |
 | `cancer` | Breast cancer, new systemic therapy: ED visit / admission | first systemic treatment of a new course | 30 days (days 1-30) | `configs/studies/cancer.yaml` |
+
+## Clinical modeling (new)
+
+See [docs/TRAINING.md](docs/TRAINING.md) for installation, dual RTX 5070 Ti DDP commands, CPU baseline, and limitations. The original kidney pathology package is preserved separately.
 
 ## Quick start
 ```bash
@@ -64,7 +68,7 @@ Unrecognised tables are reported, never silently dropped.
 - Kidney cohort uses AKI diagnoses recorded after the index date to drop eGFR values near them (per the written spec); the features ignore such future AKI. Decide whether the cohort should too.
 - Synthetic data only proves the plumbing. Its numbers have no clinical meaning.
 - Single-process pandas; fine for site extracts in the 10^6-row range, would need chunking/Polars/DuckDB beyond that.
-- Not included: models, calibration, stability metrics, the PDF report, the container entrypoint for Phase 2 scoring.
+- Added: clinical prediction models, train-only calibration, held-site validation, and a separate modeling container template. The Phase 1 PDF, clinical evidence, and official enclave integration are still pending.
 
 ## Layout
 ```
