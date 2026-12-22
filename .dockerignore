@@ -4,3 +4,7 @@ tests/
 .git
 __pycache__
 *.pyc
+
+public_data/
+public_results/
+runs/

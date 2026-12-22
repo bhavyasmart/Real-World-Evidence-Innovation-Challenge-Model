@@ -12,3 +12,5 @@ reports/*
 environment-local.txt
 *.pt
 artifacts/
+runs/
+releases/

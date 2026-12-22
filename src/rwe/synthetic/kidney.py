@@ -29,11 +29,11 @@ def generate_site(site_id: str, n: int, seed: int, p: dict, csets: dict, mcfg: d
     rng = np.random.default_rng(seed)
     S = csets["sets"]; cid = lambda a: mcfg["analytes"][a]["concept_ids"][0]
     ids = np.arange(1, n + 1)
-    age = rng.integers(40, 86, n); female = rng.random(n) < 0.5
+    age = rng.integers(p.get("age_min",40), p.get("age_max",86), n); female = rng.random(n) < 0.5
     base = rng.uniform(18, 75, n)
     dm, htn, hf, cvd = (rng.random(n) < q for q in (0.4, 0.7, 0.2, 0.25))
     uacr = np.exp(rng.normal(4.5 + 0.6 * dm, 1.2))
-    risk = 1 / (1 + np.exp(-(0.0 + 0.045 * (45 - base) + 0.5 * np.log(uacr / 100) + 0.4 * dm + 0.01 * (age - 65))))
+    risk = 1 / (1 + np.exp(-(p.get("risk_offset",0.) + 0.045 * (45 - base) + 0.5 * np.log(uacr / 100) + 0.4 * dm + 0.01 * (age - 65))))
     prog = rng.random(n) < risk
     slope = np.where(prog, -rng.normal(20, 5, n), rng.normal(-1.5, 1.5, n))
     ref = BASE + pd.to_timedelta(rng.integers(0, 1800, n), unit="D")

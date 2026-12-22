@@ -1,0 +1,11 @@
+# V5 local training studio
+Unpack into a fresh directory. In Ubuntu WSL2, open that directory. Activate your existing CUDA environment if available. Run:
+
+    sed -i 's/\r$//' START.sh scripts/*.sh
+    bash START.sh
+
+Open http://localhost:8501 in Windows. If Python dependencies are absent, the launcher creates ~/.venvs/rwe-studio and installs CPU dependencies. Python 3.11 or 3.12 and venv are recommended. For GPU training activate the environment containing PyTorch, install requirements-modeling.txt there, and run the preflights in docs/V3_PLATFORM.md before starting the studio. GPU mode needs pyarrow, NCCL and two working CUDA devices. A five-epoch test is the default. See PUBLIC_STUDIES.md for dataset terms and limitations.
+
+Public mode trains on one bundled diagnostic dataset. CSV mode accepts one de-identified row per independent person, numeric predictors plus outcome coded 0 or 1. Use at least ten rows per class. The study selection labels your CSV experiment and cannot verify its clinical definition. Remove all identifiers, proxies for the target and post-outcome variables yourself. Missing numeric predictors are median-imputed inside each fold with missing indicators. Both modes use grouped five-fold internal validation and a final logistic refit. CSV upload does not map raw OMOP records. Use docs/V3_PLATFORM.md for controlled longitudinal development. GPU mode is the synthetic eight-site kidney or cancer workflow. Its weights are under runs/<run-id>/model and its release under runs/<run-id>/sealed_model. JSON model downloads apply to the logistic experiments.
+
+Only one active run is allowed. Run state, logs, raw uploads and results persist under runs/studio/<run-id>. Stop a job before closing the server with Ctrl+C. Interrupted jobs require a new run. Delete the corresponding local run directories when no longer needed. Use a private local machine and protected storage. The service is loopback-only, single operator, without user accounts, encryption at rest or remote access controls. Do not expose it over a network or use identifiable records. Use a separate evaluator-controlled environment for Phase 2. The research studio is not an approved N3C service.

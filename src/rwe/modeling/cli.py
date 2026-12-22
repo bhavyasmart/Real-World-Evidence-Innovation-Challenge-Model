@@ -71,7 +71,7 @@ def fit(a):
     if not 0<a.calibration_fraction<.5 or a.epochs<1 or a.batch_size<1 or a.width<8 or a.lr<=0:
         raise ValueError("Invalid hyperparameters")
     rank,world,dev=0,1,None
-    if a.model=="mlp":
+    if a.model in ["mlp","residual"]:
         os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG",":4096:8")
         from . import neural
         rank,world,dev=neural.setup(a.device)
@@ -82,29 +82,43 @@ def fit(a):
         registry=json.loads(Path(a.registry).read_text())
         if registry.get("study")!=a.study: raise ValueError("Registry study does not match requested study")
         tr,cal=split_calibration(df,a.calibration_fraction,a.seed)
+        validation=None
+        if a.model=="residual":
+            if not (0<a.validation_fraction<.5 and a.depth>=1 and a.patience>=1 and
+                    0<=a.dropout<1 and 0<=a.mask_rate<1 and a.site_penalty>=0 and a.weight_decay>=0):
+                raise ValueError("Invalid residual training settings")
+            tr,validation=split_calibration(tr,a.validation_fraction,a.seed+1)
         prep=fit_preprocessor(tr,registry["registry"])
         x,xc=transform(tr,prep),transform(cal,prep)
         y,yc=tr.outcome.to_numpy(),cal.outcome.to_numpy()
         out=Path(a.out)
         # Require a fresh directory; rank 0 owns all artifacts.
         if out.exists(): raise FileExistsError(f"Use a new artifact directory: {out}")
-        if a.model=="mlp":
+        if a.model in ["mlp","residual"]:
             if world>1: neural.dist.barrier()
-            model,hist=neural.train(x,y,a,rank,world,dev)
+            arch={"d":x.shape[1],"width":a.width}
+            if a.model=="residual": arch.update(depth=a.depth,dropout=a.dropout)
+            xv=transform(validation,prep) if validation is not None else None
+            yv=validation.outcome.to_numpy() if validation is not None else None
+            site_v=validation.site_id.to_numpy() if validation is not None else None
+            specs=[(2*i,float(np.clip((f["median"]-f["mean"])/f["scale"],-10,10))) for i,f in enumerate(prep)
+                   if f.get("kind")=="continuous" and f["name"] not in ["age","index_egfr"]]
+            model,hist=neural.train(x,y,a,rank,world,dev,arch,xv,yv,site_v,specs if a.model=="residual" else [])
         else:
             model=fit_logistic(x,y); hist=[]
         if rank==0:
             out.mkdir(parents=True,exist_ok=False)
             meta={"study":a.study,"source":a.source,"model":a.model,"preprocessor":prep,
-                  "seed":a.seed,"n_train":len(tr),"n_calibration":len(cal),"threshold":.5,
+                  "seed":a.seed,"n_train":len(tr),"n_calibration":len(cal),"n_validation":len(validation) if validation is not None else 0,"threshold":.5,
                   "train_sha256":digest(a.train),"registry_sha256":digest(a.registry),
                   "settings":{k:v for k,v in vars(a).items() if k not in ["func","train","registry","out"]},
                   "versions":{"python":platform.python_version(),"numpy":np.__version__,
                               "pandas":pd.__version__,"sklearn":sklearn.__version__},
                   "world_size":world,"history":hist}
-            if a.model=="mlp":
+            if a.model in ["mlp","residual"]:
                 meta["versions"]["torch"]=str(neural.torch.__version__)
-                meta["architecture"]={"d":x.shape[1],"width":a.width}
+                meta["architecture"]=arch
+                meta["parameters"]=sum(p.numel() for p in model.parameters())
                 weights=out/"weights.pt"
                 neural.torch.save({k:v.detach().cpu() for k,v in model.state_dict().items()},weights)
                 meta["weights_sha256"]=digest(weights)
@@ -117,19 +131,19 @@ def fit(a):
             print("Saved locked artifact:",out,flush=True)
         if world>1: neural.dist.barrier()
     finally:
-        if a.model=="mlp" and world>1: neural.dist.destroy_process_group()
+        if a.model in ["mlp","residual"] and world>1: neural.dist.destroy_process_group()
 
 def score(path, meta, df, device="cpu"):
     verify_keys(df)
     if not len(df): raise ValueError("No prediction rows")
     x=transform(df,meta["preprocessor"])
-    if meta["model"]=="mlp":
+    if meta["model"] in ["mlp","residual"]:
         from . import neural
         if device=="cuda" and not neural.torch.cuda.is_available(): raise RuntimeError("CUDA unavailable")
         dev=neural.torch.device("cuda" if device=="cuda" else "cpu")
         w=path/"weights.pt"
         if digest(w)!=meta["weights_sha256"]: raise ValueError("Weights checksum mismatch")
-        m=neural.RiskNet(**meta["architecture"]).to(dev)
+        m=neural.create_model(meta["model"],meta["architecture"]).to(dev)
         m.load_state_dict(neural.torch.load(w,map_location=dev,weights_only=True))
         z=neural.logits(m,x,dev)
     else:
@@ -162,7 +176,7 @@ def evaluate(a):
         return metrics(x.outcome,x.probability,meta["threshold"],a.min_n,boot,42)
     sites=sorted(d.site_id.unique())
     res={"study":meta["study"],"training_source":meta["source"],"evaluation_source":a.source,
-         "artifact_sha256":digest(meta_path),"overall":calc(d,a.bootstrap),
+         "artifact_sha256":digest(meta_path),"evaluation_labels_sha256":digest(a.labels),"overall":calc(d,a.bootstrap),
          "sites":[{"site":str(s),**calc(d[d.site_id==s],a.bootstrap)} for s in sites],"subgroups":[],
          "progressive_pools":[]}
     for field in ["gender_concept_id","sex_female","race_concept_id","ethnicity_concept_id","age","index_egfr"]:
@@ -180,6 +194,19 @@ def evaluate(a):
         res["pool_plan_source"]="operator-supplied" if a.pool_plan else "fixed local algorithm, not NIH plan"
         res["progressive_pools"]=progression(d,seq,calc)
     elif a.pool_plan: raise ValueError("Pool plan requires multiple evaluation sites")
+    res["pool_summary"]=[]
+    stages_by_size={}
+    for permutation in res["progressive_pools"]:
+        for stage in permutation["stages"]:
+            stages_by_size.setdefault(len(stage["sites"]),[]).append(stage)
+    for size,stages in sorted(stages_by_size.items()):
+        entry={"sites":size,"permutation_stages":len(stages)}
+        for key in ["auroc","auprc","brier","ece_10"]:
+            values=[i["metrics"][key] for i in stages if key in i["metrics"]]
+            deltas=[i["change_vs_initial_pool"][key] for i in stages if key in i["change_vs_initial_pool"]]
+            if values:entry[key]={"mean":float(np.mean(values)),"min":min(values),"max":max(values)}
+            if deltas:entry[key+"_delta"]={"min":min(deltas),"max":max(deltas)}
+        res["pool_summary"].append(entry)
     res["site_metric_ranges"]={}
     for key in ["auroc","auprc","brier","ece_10","calibration_slope","calibration_intercept"]:
         valid=[r[key] for r in res["sites"] if key in r]
@@ -230,11 +257,15 @@ def main():
     p.add_argument("--role",required=True,choices=["train","score","labels"])
     p=sub("fit",fit,["train","registry","out"])
     p.add_argument("--study",required=True,choices=["kidney","cancer"]); p.add_argument("--source",required=True,choices=["synthetic","real-development","enclave-training"])
-    p.add_argument("--model",choices=["mlp","logistic"],default="mlp"); p.add_argument("--device",choices=["auto","cpu","cuda"],default="auto")
+    p.add_argument("--model",choices=["mlp","residual","logistic"],default="mlp"); p.add_argument("--device",choices=["auto","cpu","cuda"],default="auto")
     p.add_argument("--precision",choices=["bf16","fp32"],default="bf16"); p.add_argument("--seed",type=int,default=42)
     p.add_argument("--epochs",type=int,default=30); p.add_argument("--batch-size",type=int,default=256)
     p.add_argument("--width",type=int,default=128); p.add_argument("--lr",type=float,default=.001)
     p.add_argument("--calibration-fraction",type=float,default=.2)
+    p.add_argument("--depth",type=int,default=6); p.add_argument("--dropout",type=float,default=.15)
+    p.add_argument("--weight-decay",type=float,default=.01); p.add_argument("--mask-rate",type=float,default=.12)
+    p.add_argument("--validation-fraction",type=float,default=.2); p.add_argument("--patience",type=int,default=15)
+    p.add_argument("--site-penalty",type=float,default=.25)
     p=sub("predict",predict,["artifact","data","out"]); p.add_argument("--device",choices=["cpu","cuda"],default="cpu")
     p=sub("evaluate",evaluate,["artifact","labels","predictions","out"]); p.add_argument("--source",required=True,choices=["synthetic","real-development","enclave-evaluation"])
     p.add_argument("--min-n",type=int,default=20); p.add_argument("--bootstrap",type=int,default=200)

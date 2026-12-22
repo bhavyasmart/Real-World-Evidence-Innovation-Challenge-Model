@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RWE · Training studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#132f35;font:15px/1.55 system-ui}header{background:#102e33;color:white;padding:19px 6%;display:flex;align-items:center;gap:14px}header b{font-size:19px;letter-spacing:-.5px}header span{margin-left:auto;color:#a2e7cf;font-size:13px}i{font-style:normal;background:#a1ead3;color:#173b39;font-weight:800;padding:6px 10px;border-radius:9px}main{max-width:1220px;margin:auto;padding:35px 5%}h1{letter-spacing:-1.5px;font-size:35px;margin:0 0 23px}h2{font-size:19px;margin:0 0 16px}article{background:white;border:1px solid #d9e3e3;border-radius:16px;padding:24px;min-width:0}section{display:grid;grid-template-columns: 38% 1fr;gap:20px;margin-bottom:20px}label{display:block;font-weight:600;font-size:13px;margin:15px 0 5px}select,input,button,a{font:inherit;border-radius:8px;padding:10px 13px}select,input{display:block;width:100%;background:#fafcfc;border:1px solid #cbd8da;color:inherit}button,a{cursor:pointer;border:0;background:#086c5d;color:white;font-weight:600;text-decoration:none;display:inline-block}button:hover,a:hover{background:#0c504a}button:disabled{opacity:.45;cursor:default}#launch{width:100%;margin-top:12px}p,small{color:#516972;font-size:13px}pre{background:#102e33;color:#b9efda;border-radius:10px;padding:17px;height:188px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 monospace}#metrics{display:flex;gap:8px;flex-wrap:wrap}#metrics div{flex:1;background:#eef7f5;padding:12px;border-radius:10px}strong{display:block;font-size:21px}#links{display:flex;flex-wrap:wrap;gap:8px;font-size:13px}#stop{background:#9c3542}#err{color:#a33838}#history button{display:flex;gap:15px;align-items:center;text-align:left;background:white;color:inherit;border-top:1px solid #e6eeee;border-radius:0;width:100%;flex-wrap:wrap;font-size:14px}#history button:hover,#history .selected{background:#eef8f6}#history span{margin-left:auto}#history small{font-weight:400} [hidden]{display:none!important}@media(max-width:800px){section{grid-template-columns:1fr}article{padding:16px}h1{font-size:29px}header span{font-size:11px}}
+</style>
+<header><i>R</i><b>RWE Studio</b><span>● Local workstation</span></header>
+<main><h1>Training workspace</h1><section><article><h2>New experiment</h2>
+<label for="study">Study</label><select id="study"><option value="kidney">Kidney disease</option><option value="cancer">Breast cancer</option><option value="pediatrics">Pediatrics</option></select>
+<label for="mode">Training data & model</label><select id="mode"><option value="Public">Public dataset · Logistic regression</option><option value="CSV">Upload CSV · Logistic regression</option><option value="GPU">Simulated sites · Dual-GPU network</option></select>
+<p id="hint"></p><div id="upload" hidden><input id="file" type="file" accept=".csv"><label><input style="display:inline;width:auto" type="checkbox" id="agree"> I have permission to use this de-identified dataset locally.</label></div>
+<div id="gpu" hidden><label>Patients per site × 8</label><input id="n" type="number" min="100" max="10000" value="500"><label>Maximum epochs</label><input id="epochs" type="number" min="1" max="200" value="5"></div>
+<button id="launch">Start training →</button><p id="err" role="alert"></p></article>
+<article><h2 id="status">Run monitor</h2><div id="metrics"></div><pre id="log">Start an experiment to see training output here.</pre><div id="links"></div><button id="stop" hidden>Stop training</button></article></section>
+<article><h2>Run history</h2><div id="history"></div></article><p>Research use only. Public and uploaded CSV results use internal cross-validation. Simulated studies cannot establish clinical performance.</p></main>
+<script>
+const el=id=>document.getElementById(id),val=id=>el(id).value
+let selected='',busy=false
+function update(){
+const ped=val('study')==='pediatrics';el('mode').options[2].disabled=ped
+if(ped&&val('mode')==='GPU')el('mode').value='Public'
+const mode=val('mode');el('upload').hidden=mode!=='CSV';el('gpu').hidden=mode!=='GPU'
+el('hint').textContent=mode==='Public'?{kidney:'UCI · 400 records • CKD classification',cancer:'UCI · 569 records • malignant vs benign cytology',pediatrics:'Regensburg · 779 eligible records • appendicitis. Noncommercial research only.'}[val('study')]:mode==='GPU'?'Eight simulated sites, four held out. Requires both GPUs and NCCL. Includes a logistic comparator.':'One row per person. Use a binary outcome column named outcome, numeric predictors only, and no identifiers or future information. CSV stays in the local run directory. Maximum 14 MB.'
+}
+el('study').onchange=el('mode').onchange=update;update()
+async function api(path,data){
+const r=await fetch('/api/'+path,data?{method:'POST',headers:{'X-Studio':'__TOKEN__','Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}
+el('launch').onclick=async()=>{busy=true;el('launch').disabled=true;el('err').textContent=''
+try{let q={study:val('study'),mode:val('mode'),n:+val('n'),epochs:+val('epochs')}
+if(q.mode==='CSV'){const f=el('file').files[0];if(!f||f.size>14000000||!el('agree').checked)throw Error('Select an authorized CSV under 14 MB and confirm permission.');q.csv=await f.text()}
+selected=(await api('start',q)).id
+}catch(e){el('err').textContent=e.message}finally{busy=false;refresh()}}
+el('stop').onclick=async()=>{try{await api('stop',{id:selected});refresh()}catch(e){el('err').textContent=e.message}}
+async function refresh(){
+try{const jobs=await api('jobs');el('launch').disabled=busy||jobs.some(j=>j.state==='Running')
+if(!selected&&jobs.length)selected=jobs[0].id
+const history=el('history');history.textContent=jobs.length?'':'No experiments yet.'
+for(const j of jobs){const b=document.createElement('button');b.textContent=j.study+' · '+j.mode
+for(const [tag,t] of [['small',j.id],['span',j.state]]){let item=document.createElement(tag);item.textContent=t;b.append(item)}
+b.className=j.id===selected?'selected':'';b.onclick=()=>{selected=j.id;refresh()};history.append(b)}
+const j=jobs.find(x=>x.id===selected);if(!j)return
+const log=await api(j.id+'/log');if(selected!==j.id)return
+el('status').textContent=j.study+' · '+j.mode+' · '+j.state;el('stop').hidden=j.state!=='Running'
+if(el('log').textContent!==log.log){el('log').textContent=log.log;el('log').scrollTop=el('log').scrollHeight}
+if(el('links').dataset.key===j.id+j.state)return
+el('metrics').replaceChildren();el('links').replaceChildren()
+if(j.state==='Complete'){const m=(await api(j.id+'/metrics')).overall;if(selected!==j.id)return
+for(const k of ['n','auroc','auprc','brier']){const card=document.createElement('div');card.textContent=k.toUpperCase();const b=document.createElement('strong');b.textContent=m[k]==null?'—':k==='n'?m[k]:m[k].toFixed(3);card.append(b);el('metrics').append(card)}
+for(const key of j.mode==='GPU'?['report','metrics']:['report','metrics','model']){const a=document.createElement('a');a.href='/api/'+j.id+'/'+key;a.textContent={report:'Open dashboard',metrics:'Metrics JSON',model:'Model JSON'}[key];if(key==='report')a.target='_blank';else a.download=j.id+'-'+key+'.json';el('links').append(a)}}
+el('links').dataset.key=j.id+j.state
+}catch(e){el('err').textContent=e.message}}
+refresh();setInterval(refresh,1800)
+</script></html>

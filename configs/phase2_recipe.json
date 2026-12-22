@@ -1,0 +1,21 @@
+{
+  "status": "Proposed recipe; freeze only after approved development evidence",
+  "study": "kidney",
+  "model": "residual",
+  "seed": 42,
+  "width": 512,
+  "depth": 6,
+  "dropout": 0.15,
+  "epochs": 120,
+  "batch_size_per_gpu": 512,
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "patience": 15,
+  "calibration_fraction": 0.2,
+  "validation_fraction": 0.2,
+  "mask_rate": 0.12,
+  "site_penalty": 0.25,
+  "threshold": 0.5,
+  "precision": "bf16",
+  "world_size": 2
+}

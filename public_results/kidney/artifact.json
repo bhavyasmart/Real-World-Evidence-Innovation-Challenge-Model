@@ -1,0 +1,160 @@
+{
+  "study": "kidney / ckd vs notckd",
+  "model": "logistic",
+  "source": "UCI 336",
+  "seed": 42,
+  "n_train": 400,
+  "preprocessor": [
+    {
+      "name": "age",
+      "kind": "continuous",
+      "median": 55.0,
+      "mean": 51.5625,
+      "scale": 16.9617538524175,
+      "train_missing_rate": 0.0225
+    },
+    {
+      "name": "bp",
+      "kind": "continuous",
+      "median": 80.0,
+      "mean": 76.575,
+      "scale": 13.47291263981178,
+      "train_missing_rate": 0.03
+    },
+    {
+      "name": "sg",
+      "kind": "continuous",
+      "median": 1.02,
+      "mean": 1.0177124999999998,
+      "scale": 0.005427231683832918,
+      "train_missing_rate": 0.1175
+    },
+    {
+      "name": "al",
+      "kind": "continuous",
+      "median": 0.0,
+      "mean": 0.9,
+      "scale": 1.3114877048604001,
+      "train_missing_rate": 0.115
+    },
+    {
+      "name": "su",
+      "kind": "continuous",
+      "median": 0.0,
+      "mean": 0.395,
+      "scale": 1.0387372141210691,
+      "train_missing_rate": 0.1225
+    },
+    {
+      "name": "bgr",
+      "kind": "continuous",
+      "median": 121.0,
+      "mean": 145.0625,
+      "scale": 75.16663883499115,
+      "train_missing_rate": 0.11
+    },
+    {
+      "name": "bu",
+      "kind": "continuous",
+      "median": 42.0,
+      "mean": 56.693000000000005,
+      "scale": 49.33347546038085,
+      "train_missing_rate": 0.0475
+    },
+    {
+      "name": "sc",
+      "kind": "continuous",
+      "median": 1.3,
+      "mean": 2.9971249999999996,
+      "scale": 5.621845603035982,
+      "train_missing_rate": 0.0425
+    },
+    {
+      "name": "sod",
+      "kind": "continuous",
+      "median": 138.0,
+      "mean": 137.63125,
+      "scale": 9.194816389547972,
+      "train_missing_rate": 0.2175
+    },
+    {
+      "name": "pot",
+      "kind": "continuous",
+      "median": 4.4,
+      "mean": 4.57725,
+      "scale": 2.817828496821622,
+      "train_missing_rate": 0.22
+    },
+    {
+      "name": "hemo",
+      "kind": "continuous",
+      "median": 12.649999999999999,
+      "mean": 12.5425,
+      "scale": 2.7130921012748535,
+      "train_missing_rate": 0.13
+    },
+    {
+      "name": "pcv",
+      "kind": "continuous",
+      "median": 40.0,
+      "mean": 39.0825,
+      "scale": 8.152036172024754,
+      "train_missing_rate": 0.1775
+    },
+    {
+      "name": "wbcc",
+      "kind": "continuous",
+      "median": 8000.0,
+      "mean": 8298.5,
+      "scale": 2526.4298426831488,
+      "train_missing_rate": 0.265
+    },
+    {
+      "name": "rbcc",
+      "kind": "continuous",
+      "median": 4.8,
+      "mean": 4.73775,
+      "scale": 0.8403867785133224,
+      "train_missing_rate": 0.3275
+    }
+  ],
+  "linear": {
+    "coef": [
+      0.08326830104182849,
+      0.14464181035207804,
+      0.374783494692998,
+      0.4223340491251322,
+      -1.9210181678696028,
+      0.41898395710294123,
+      1.749307451511211,
+      0.36214694832519706,
+      0.726100249453171,
+      0.4239503566333875,
+      0.967724104396955,
+      -0.0031314557137160793,
+      0.5174987348192931,
+      -0.11834497841186628,
+      1.1046294440760573,
+      -0.10905266292474383,
+      -0.6427700824323687,
+      0.8528777105468323,
+      -0.20758911089148202,
+      0.8527650386339894,
+      -1.5573868344115127,
+      -0.30990211328357803,
+      -1.2303922973364778,
+      0.44701433289622294,
+      0.011019711861039101,
+      0.05393475607319118,
+      -0.8160913661976595,
+      0.9019555724466588
+    ],
+    "intercept": 2.996346102181495
+  },
+  "calibration": {
+    "slope": 1.0,
+    "intercept": 0.0
+  },
+  "threshold": 0.5,
+  "source_sha256": "0eeea8d17f5ad8792d854999d6ddf1602ec4e116616f6ccdfdaef0ba8109e694"
+}

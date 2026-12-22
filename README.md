@@ -1,3 +1,11 @@
+# V5 — [Start the local training studio](START_HERE.md)
+
+# V4 — [Public studies, data licenses and commands](PUBLIC_STUDIES.md)
+
+# RWE V3 research platform
+
+**Start here:** [V3 end-to-end guide](docs/V3_PLATFORM.md) — scalable synthetic data, dual-GPU residual training, aggregate dashboard, and sealed evaluation. [Challenge alignment](docs/CHALLENGE_ALIGNMENT.md) and V2 workflow details follow.
+
 # RWE data pipeline (kidney + cancer studies)
 
 Offline, OMOP-based data pipeline for the NIH Real-World Evidence Innovation Challenge. It does the **data part only**:

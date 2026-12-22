@@ -20,7 +20,7 @@ def generate_site(site_id, n, seed, p, csets, mcfg) -> dict:
     rng = np.random.default_rng(seed)
     S = csets["sets"]; cid = lambda a: mcfg["analytes"][a]["concept_ids"][0]
     ids = np.arange(1, n + 1)
-    age = rng.integers(30, 86, n); female = rng.random(n) < 0.99
+    age = rng.integers(p.get("age_min",30), p.get("age_max",86), n); female = rng.random(n) < 0.99
     ref = BASE + pd.to_timedelta(rng.integers(0, 1800, n), unit="D")
     D = lambda i, days: ref[i] + pd.Timedelta(days=float(days))
     met = rng.random(n) < 0.25
@@ -68,7 +68,7 @@ def generate_site(site_id, n, seed, p, csets, mcfg) -> dict:
             if a == "bilirubin" and p["bili_unit"] == "umol/L":
                 v, u = v / 0.05848, "umol/L"
             meas.append((ids[i], cid(a), D(i, -rng.uniform(1, 60)), round(float(v), 2), u))
-        logit = (-2.2 + 0.03 * (age[i] - 60) + 0.7 * reg["chemo"][i] + 0.5 * reg["her2_targeted"][i] + 0.6 * reg["cdk46_inhibitor"][i]
+        logit = (-2.2 + p.get("risk_offset",0.) + 0.03 * (age[i] - 60) + 0.7 * reg["chemo"][i] + 0.5 * reg["her2_targeted"][i] + 0.6 * reg["cdk46_inhibitor"][i]
                  + 0.9 * met[i] + 0.5 * min(n_prior, 3) + 0.5 * (alb < 3.5) + 0.4 * (hb < 10))
         outcome[i] = rng.random() < 1 / (1 + np.exp(-logit))
         if outcome[i]:

@@ -1,0 +1,90 @@
+{
+  "study": "pediatrics / appendicitis vs no appendicitis",
+  "model": "logistic",
+  "source": "UCI 938",
+  "seed": 42,
+  "n_train": 779,
+  "preprocessor": [
+    {
+      "name": "Age",
+      "kind": "continuous",
+      "median": 11.44,
+      "mean": 11.332821936893453,
+      "scale": 3.5208317147035366,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "BMI",
+      "kind": "continuous",
+      "median": 18.045,
+      "mean": 18.877534508716302,
+      "scale": 4.316754791010316,
+      "train_missing_rate": 0.03209242618741977
+    },
+    {
+      "name": "CRP",
+      "kind": "continuous",
+      "median": 7.0,
+      "mean": 31.050449293966622,
+      "scale": 57.13986519303522,
+      "train_missing_rate": 0.011553273427471117
+    },
+    {
+      "name": "RBC_Count",
+      "kind": "continuous",
+      "median": 4.78,
+      "mean": 4.799781771501926,
+      "scale": 0.49349044065791026,
+      "train_missing_rate": 0.02053915275994865
+    },
+    {
+      "name": "Hemoglobin",
+      "kind": "continuous",
+      "median": 13.3,
+      "mean": 13.38023106546855,
+      "scale": 1.3783934940360065,
+      "train_missing_rate": 0.02053915275994865
+    },
+    {
+      "name": "RDW",
+      "kind": "continuous",
+      "median": 12.7,
+      "mean": 13.165596919127086,
+      "scale": 4.4690804821729735,
+      "train_missing_rate": 0.03080872913992298
+    },
+    {
+      "name": "Thrombocyte_Count",
+      "kind": "continuous",
+      "median": 276.0,
+      "mean": 285.11039794608473,
+      "scale": 71.74572223856661,
+      "train_missing_rate": 0.02053915275994865
+    }
+  ],
+  "linear": {
+    "coef": [
+      -0.04197752384347404,
+      0.0,
+      -0.22690307578442862,
+      0.7716264307151012,
+      1.1570063602161766,
+      0.10769130619130847,
+      -0.1033214011124058,
+      0.26772132090284895,
+      0.21500241658969635,
+      0.26772132090284895,
+      0.2325096971759067,
+      0.2028237624684491,
+      -0.021382446390110513,
+      0.2677213209028493
+    ],
+    "intercept": 0.5362750881153788
+  },
+  "calibration": {
+    "slope": 1.0,
+    "intercept": 0.0
+  },
+  "threshold": 0.5,
+  "source_sha256": "199553cdbc1eec4f6e59ef48d6a911c979a11fe214280d5582ea3f7cb72fce72"
+}

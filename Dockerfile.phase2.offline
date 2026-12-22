@@ -1,0 +1,11 @@
+FROM python:3.11-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_INDEX=1
+WORKDIR /app
+COPY wheelhouse/ /wheelhouse/
+COPY requirements-modeling.txt pyproject.toml ./
+RUN pip install --no-index --find-links=/wheelhouse --no-cache-dir -r requirements-modeling.txt torch==2.7.1 setuptools
+COPY src/ src/
+COPY configs/ configs/
+RUN pip install --no-index --no-build-isolation --no-deps -e . && useradd -m runner
+USER runner
+ENTRYPOINT ["python","-m","rwe.modeling.phase2"]

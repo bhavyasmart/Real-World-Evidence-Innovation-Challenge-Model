@@ -1,0 +1,320 @@
+{
+  "study": "cancer / M vs B",
+  "model": "logistic",
+  "source": "UCI 17",
+  "seed": 42,
+  "n_train": 569,
+  "preprocessor": [
+    {
+      "name": "radius1",
+      "kind": "continuous",
+      "median": 13.37,
+      "mean": 14.127291739894552,
+      "scale": 3.520950760711062,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "texture1",
+      "kind": "continuous",
+      "median": 18.84,
+      "mean": 19.289648506151142,
+      "scale": 4.297254637090421,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "perimeter1",
+      "kind": "continuous",
+      "median": 86.24,
+      "mean": 91.96903339191564,
+      "scale": 24.27761929305318,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "area1",
+      "kind": "continuous",
+      "median": 551.1,
+      "mean": 654.8891036906855,
+      "scale": 351.60475406323,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "smoothness1",
+      "kind": "continuous",
+      "median": 0.09587,
+      "mean": 0.0963602811950791,
+      "scale": 0.014051764066591203,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "compactness1",
+      "kind": "continuous",
+      "median": 0.09263,
+      "mean": 0.10434098418277679,
+      "scale": 0.05276632912535515,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "concavity1",
+      "kind": "continuous",
+      "median": 0.06154,
+      "mean": 0.0887993158172232,
+      "scale": 0.07964972534603185,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "concave_points1",
+      "kind": "continuous",
+      "median": 0.0335,
+      "mean": 0.04891914586994728,
+      "scale": 0.03876873246147477,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "symmetry1",
+      "kind": "continuous",
+      "median": 0.1792,
+      "mean": 0.18116186291739894,
+      "scale": 0.027390180864268532,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "fractal_dimension1",
+      "kind": "continuous",
+      "median": 0.06154,
+      "mean": 0.06279760984182776,
+      "scale": 0.007054155881537345,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "radius2",
+      "kind": "continuous",
+      "median": 0.3242,
+      "mean": 0.40517205623901575,
+      "scale": 0.27706894152536526,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "texture2",
+      "kind": "continuous",
+      "median": 1.108,
+      "mean": 1.2168534270650264,
+      "scale": 0.551163426903576,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "perimeter2",
+      "kind": "continuous",
+      "median": 2.287,
+      "mean": 2.8660592267135327,
+      "scale": 2.0200770991455244,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "area2",
+      "kind": "continuous",
+      "median": 24.53,
+      "mean": 40.337079086116,
+      "scale": 45.45101341563996,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "smoothness2",
+      "kind": "continuous",
+      "median": 0.00638,
+      "mean": 0.007040978910369069,
+      "scale": 0.0029998783671144756,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "compactness2",
+      "kind": "continuous",
+      "median": 0.02045,
+      "mean": 0.025478138840070295,
+      "scale": 0.01789243586828196,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "concavity2",
+      "kind": "continuous",
+      "median": 0.02589,
+      "mean": 0.03189371634446397,
+      "scale": 0.030159523121970472,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "concave_points2",
+      "kind": "continuous",
+      "median": 0.01093,
+      "mean": 0.011796137082601054,
+      "scale": 0.006164860746471701,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "symmetry2",
+      "kind": "continuous",
+      "median": 0.01873,
+      "mean": 0.02054229876977153,
+      "scale": 0.008259104387588135,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "fractal_dimension2",
+      "kind": "continuous",
+      "median": 0.003187,
+      "mean": 0.0037949038664323374,
+      "scale": 0.0026437447504047374,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "radius3",
+      "kind": "continuous",
+      "median": 14.97,
+      "mean": 16.269189806678387,
+      "scale": 4.828992576060772,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "texture3",
+      "kind": "continuous",
+      "median": 25.41,
+      "mean": 25.677223198594024,
+      "scale": 6.1408543185890005,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "perimeter3",
+      "kind": "continuous",
+      "median": 97.66,
+      "mean": 107.26121265377857,
+      "scale": 33.57300156682593,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "area3",
+      "kind": "continuous",
+      "median": 686.5,
+      "mean": 880.5831282952548,
+      "scale": 568.8564589532671,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "smoothness3",
+      "kind": "continuous",
+      "median": 0.1313,
+      "mean": 0.13236859402460457,
+      "scale": 0.022812356935544644,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "compactness3",
+      "kind": "continuous",
+      "median": 0.2119,
+      "mean": 0.25426504393673116,
+      "scale": 0.15719817109455372,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "concavity3",
+      "kind": "continuous",
+      "median": 0.2267,
+      "mean": 0.27218848330404216,
+      "scale": 0.20844087461170602,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "concave_points3",
+      "kind": "continuous",
+      "median": 0.09993,
+      "mean": 0.11460622319859401,
+      "scale": 0.06567455451119314,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "symmetry3",
+      "kind": "continuous",
+      "median": 0.2822,
+      "mean": 0.2900755711775044,
+      "scale": 0.06181307854455481,
+      "train_missing_rate": 0.0
+    },
+    {
+      "name": "fractal_dimension3",
+      "kind": "continuous",
+      "median": 0.08004,
+      "mean": 0.0839458172231986,
+      "scale": 0.01804538930859499,
+      "train_missing_rate": 0.0
+    }
+  ],
+  "linear": {
+    "coef": [
+      0.36807526067859825,
+      0.0,
+      0.38018924630894096,
+      0.0,
+      0.3547272210987834,
+      0.0,
+      0.4354661194309067,
+      0.0,
+      0.16535160282841807,
+      0.0,
+      -0.5630472358875513,
+      0.0,
+      0.8578185676061597,
+      0.0,
+      0.9661891870559645,
+      0.0,
+      -0.07411164731656898,
+      0.0,
+      -0.32350452077201897,
+      0.0,
+      1.2910637742510547,
+      0.0,
+      -0.27083813796608214,
+      0.0,
+      0.6643852388565288,
+      0.0,
+      1.006380832308459,
+      0.0,
+      0.27957116665900494,
+      0.0,
+      -0.7371736537728587,
+      0.0,
+      -0.10545103920463064,
+      0.0,
+      0.32410483085565595,
+      0.0,
+      -0.2955453576940256,
+      0.0,
+      -0.6788352185626503,
+      0.0,
+      1.028687937432402,
+      0.0,
+      1.3234768346757153,
+      0.0,
+      0.821003754344307,
+      0.0,
+      1.0017399509664426,
+      0.0,
+      0.6673049504675925,
+      0.0,
+      -0.05125408891622641,
+      0.0,
+      0.8736809271695222,
+      0.0,
+      0.918554606654931,
+      0.0,
+      0.8824671268771931,
+      0.0,
+      0.48471212657087537,
+      0.0
+    ],
+    "intercept": -0.21615399014539735
+  },
+  "calibration": {
+    "slope": 1.0,
+    "intercept": 0.0
+  },
+  "threshold": 0.5,
+  "source_sha256": "3487b754ff02c93cdc8a18afafe223961d9cfbfdb932e57483e52581042767d7"
+}

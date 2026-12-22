@@ -141,6 +141,13 @@ def metrics(y, p, threshold=.5, min_n=20, bootstrap=0, seed=42):
                 sensitivity=float(pred[y==1].mean()), specificity=float((~pred[y==0]).mean()),
                 ppv=float(y[pred].mean()) if pred.any() else None, threshold=threshold)
 
+    result["calibration_bins"]=[]
+    for i in range(10):
+        select=bins==i
+        count=int(select.sum())
+        if count>=min_n and min(int(y[select].sum()),int(count-y[select].sum()))>=5:
+            result["calibration_bins"].append({"bin":i,"n":count,"mean_predicted":float(p[select].mean()),
+                                               "observed_rate":float(y[select].mean())})
     if bootstrap:
         # Patient-level resampling within event classes. Conditional on observed class mix.
         rng=np.random.default_rng(seed)
